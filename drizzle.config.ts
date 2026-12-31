@@ -5,14 +5,19 @@ import type { Config } from "drizzle-kit";
 config({ path: ".env.local" });
 config();
 
+const databaseUrl = process.env.DATABASE_URL ?? "file:./local.db";
+const isLocalFile = databaseUrl.startsWith("file:");
+
 export default {
-  dialect: "turso",
+  dialect: isLocalFile ? "sqlite" : "turso",
   schema: "./src/db/schema/index.ts",
   out: "./src/db/migrations",
-  dbCredentials: {
-    url: process.env.DATABASE_URL ?? "file:./local.db",
-    authToken: process.env.DATABASE_AUTH_TOKEN,
-  },
+  dbCredentials: isLocalFile
+    ? { url: databaseUrl }
+    : {
+        url: databaseUrl,
+        authToken: process.env.DATABASE_AUTH_TOKEN,
+      },
   strict: true,
   verbose: true,
 } satisfies Config;

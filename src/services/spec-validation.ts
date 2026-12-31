@@ -1,4 +1,13 @@
-import type { SpecDataType } from "@/db/schema/specifications";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  specDefinitions,
+  specValues,
+  variantSpecValues,
+  type SpecDataType,
+  type SpecValue,
+  type VariantSpecValue,
+} from "@/db/schema/specifications";
 
 export interface ValidatedSpecValue {
   value: string;
@@ -119,4 +128,131 @@ export function validateSpecValue(
       };
     }
   }
+}
+
+export interface UpsertModelSpecValueInput {
+  bikeModelId: string;
+  specDefinitionId: string;
+  value: string;
+  numericValue?: number | null;
+}
+
+export interface UpsertVariantSpecValueInput {
+  variantId: string;
+  specDefinitionId: string;
+  value: string;
+  numericValue?: number | null;
+}
+
+/**
+ * Validates a model-level specification value against its `spec_definitions.data_type`
+ * and atomically inserts or updates `spec_values` inside an IMMEDIATE transaction.
+ */
+export async function upsertModelSpecValue(
+  input: UpsertModelSpecValueInput
+): Promise<SpecValue> {
+  const db = getDb();
+
+  return db.transaction(
+    async (tx) => {
+      const [definition] = await tx
+        .select({
+          id: specDefinitions.id,
+          dataType: specDefinitions.dataType,
+        })
+        .from(specDefinitions)
+        .where(eq(specDefinitions.id, input.specDefinitionId))
+        .limit(1);
+
+      if (!definition) {
+        throw new Error(
+          `Specification definition not found for id "${input.specDefinitionId}".`
+        );
+      }
+
+      const validated = validateSpecValue(
+        definition.dataType,
+        input.value,
+        input.numericValue
+      );
+
+      const [row] = await tx
+        .insert(specValues)
+        .values({
+          bikeModelId: input.bikeModelId,
+          specDefinitionId: input.specDefinitionId,
+          value: validated.value,
+          numericValue: validated.numericValue,
+        })
+        .onConflictDoUpdate({
+          target: [specValues.bikeModelId, specValues.specDefinitionId],
+          set: {
+            value: validated.value,
+            numericValue: validated.numericValue,
+          },
+        })
+        .returning();
+
+      return row;
+    },
+    { behavior: "immediate" }
+  );
+}
+
+/**
+ * Validates a variant-level specification value against its `spec_definitions.data_type`
+ * and atomically inserts or updates `variant_spec_values` inside an IMMEDIATE transaction.
+ */
+export async function upsertVariantSpecValue(
+  input: UpsertVariantSpecValueInput
+): Promise<VariantSpecValue> {
+  const db = getDb();
+
+  return db.transaction(
+    async (tx) => {
+      const [definition] = await tx
+        .select({
+          id: specDefinitions.id,
+          dataType: specDefinitions.dataType,
+        })
+        .from(specDefinitions)
+        .where(eq(specDefinitions.id, input.specDefinitionId))
+        .limit(1);
+
+      if (!definition) {
+        throw new Error(
+          `Specification definition not found for id "${input.specDefinitionId}".`
+        );
+      }
+
+      const validated = validateSpecValue(
+        definition.dataType,
+        input.value,
+        input.numericValue
+      );
+
+      const [row] = await tx
+        .insert(variantSpecValues)
+        .values({
+          variantId: input.variantId,
+          specDefinitionId: input.specDefinitionId,
+          value: validated.value,
+          numericValue: validated.numericValue,
+        })
+        .onConflictDoUpdate({
+          target: [
+            variantSpecValues.variantId,
+            variantSpecValues.specDefinitionId,
+          ],
+          set: {
+            value: validated.value,
+            numericValue: validated.numericValue,
+          },
+        })
+        .returning();
+
+      return row;
+    },
+    { behavior: "immediate" }
+  );
 }

@@ -158,48 +158,51 @@ export async function insertVariantPrice(
 
   const db = getDb();
 
-  return db.transaction(async (tx) => {
-    const existing = await tx
-      .select({
-        effectiveFrom: variantPrices.effectiveFrom,
-        effectiveTo: variantPrices.effectiveTo,
-      })
-      .from(variantPrices)
-      .where(
-        and(
-          eq(variantPrices.variantId, input.variantId),
-          eq(variantPrices.cityId, input.cityId)
-        )
+  return db.transaction(
+    async (tx) => {
+      const existing = await tx
+        .select({
+          effectiveFrom: variantPrices.effectiveFrom,
+          effectiveTo: variantPrices.effectiveTo,
+        })
+        .from(variantPrices)
+        .where(
+          and(
+            eq(variantPrices.variantId, input.variantId),
+            eq(variantPrices.cityId, input.cityId)
+          )
+        );
+
+      assertNoOverlappingPricePeriod(
+        { effectiveFrom: input.effectiveFrom, effectiveTo },
+        existing
       );
 
-    assertNoOverlappingPricePeriod(
-      { effectiveFrom: input.effectiveFrom, effectiveTo },
-      existing
-    );
+      const timestamp = nowUtcIso();
+      const [inserted] = await tx
+        .insert(variantPrices)
+        .values({
+          variantId: input.variantId,
+          cityId: input.cityId,
+          exShowroomPrice: input.exShowroomPrice,
+          rtoPrice,
+          insurancePrice,
+          otherCharges,
+          onRoadPrice: input.onRoadPrice,
+          effectiveFrom: input.effectiveFrom,
+          effectiveTo,
+          dataSourceId: input.dataSourceId ?? null,
+          sourceUrl: input.sourceUrl ?? null,
+          lastVerifiedAt,
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        })
+        .returning();
 
-    const timestamp = nowUtcIso();
-    const [inserted] = await tx
-      .insert(variantPrices)
-      .values({
-        variantId: input.variantId,
-        cityId: input.cityId,
-        exShowroomPrice: input.exShowroomPrice,
-        rtoPrice,
-        insurancePrice,
-        otherCharges,
-        onRoadPrice: input.onRoadPrice,
-        effectiveFrom: input.effectiveFrom,
-        effectiveTo,
-        dataSourceId: input.dataSourceId ?? null,
-        sourceUrl: input.sourceUrl ?? null,
-        lastVerifiedAt,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      })
-      .returning();
-
-    return inserted;
-  });
+      return inserted;
+    },
+    { behavior: "immediate" }
+  );
 }
 
 /**
@@ -212,79 +215,82 @@ export async function updateVariantPrice(
 ): Promise<VariantPrice> {
   const db = getDb();
 
-  return db.transaction(async (tx) => {
-    const [current] = await tx
-      .select()
-      .from(variantPrices)
-      .where(eq(variantPrices.id, id))
-      .limit(1);
+  return db.transaction(
+    async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(variantPrices)
+        .where(eq(variantPrices.id, id))
+        .limit(1);
 
-    if (!current) {
-      throw new Error(`Variant price record not found for id "${id}".`);
-    }
+      if (!current) {
+        throw new Error(`Variant price record not found for id "${id}".`);
+      }
 
-    const nextValues = {
-      exShowroomPrice: input.exShowroomPrice ?? current.exShowroomPrice,
-      rtoPrice: input.rtoPrice ?? current.rtoPrice,
-      insurancePrice: input.insurancePrice ?? current.insurancePrice,
-      otherCharges: input.otherCharges ?? current.otherCharges,
-      onRoadPrice: input.onRoadPrice ?? current.onRoadPrice,
-      effectiveFrom: input.effectiveFrom ?? current.effectiveFrom,
-      effectiveTo:
-        input.effectiveTo === undefined ? current.effectiveTo : input.effectiveTo,
-      dataSourceId:
-        input.dataSourceId === undefined
-          ? current.dataSourceId
-          : input.dataSourceId,
-      sourceUrl:
-        input.sourceUrl === undefined ? current.sourceUrl : input.sourceUrl,
-      lastVerifiedAt:
-        input.lastVerifiedAt === undefined
-          ? current.lastVerifiedAt
-          : input.lastVerifiedAt,
-    };
+      const nextValues = {
+        exShowroomPrice: input.exShowroomPrice ?? current.exShowroomPrice,
+        rtoPrice: input.rtoPrice ?? current.rtoPrice,
+        insurancePrice: input.insurancePrice ?? current.insurancePrice,
+        otherCharges: input.otherCharges ?? current.otherCharges,
+        onRoadPrice: input.onRoadPrice ?? current.onRoadPrice,
+        effectiveFrom: input.effectiveFrom ?? current.effectiveFrom,
+        effectiveTo:
+          input.effectiveTo === undefined ? current.effectiveTo : input.effectiveTo,
+        dataSourceId:
+          input.dataSourceId === undefined
+            ? current.dataSourceId
+            : input.dataSourceId,
+        sourceUrl:
+          input.sourceUrl === undefined ? current.sourceUrl : input.sourceUrl,
+        lastVerifiedAt:
+          input.lastVerifiedAt === undefined
+            ? current.lastVerifiedAt
+            : input.lastVerifiedAt,
+      };
 
-    validatePriceBreakdown(nextValues);
-    assertValidPricePeriod({
-      effectiveFrom: nextValues.effectiveFrom,
-      effectiveTo: nextValues.effectiveTo,
-    });
-
-    if (nextValues.lastVerifiedAt !== null) {
-      assertValidUtcIsoTimestamp(nextValues.lastVerifiedAt, "lastVerifiedAt");
-    }
-
-    const otherPeriods = await tx
-      .select({
-        effectiveFrom: variantPrices.effectiveFrom,
-        effectiveTo: variantPrices.effectiveTo,
-      })
-      .from(variantPrices)
-      .where(
-        and(
-          eq(variantPrices.variantId, current.variantId),
-          eq(variantPrices.cityId, current.cityId),
-          ne(variantPrices.id, id)
-        )
-      );
-
-    assertNoOverlappingPricePeriod(
-      {
+      validatePriceBreakdown(nextValues);
+      assertValidPricePeriod({
         effectiveFrom: nextValues.effectiveFrom,
         effectiveTo: nextValues.effectiveTo,
-      },
-      otherPeriods
-    );
+      });
 
-    const [updated] = await tx
-      .update(variantPrices)
-      .set({
-        ...nextValues,
-        updatedAt: nowUtcIso(),
-      })
-      .where(eq(variantPrices.id, id))
-      .returning();
+      if (nextValues.lastVerifiedAt !== null) {
+        assertValidUtcIsoTimestamp(nextValues.lastVerifiedAt, "lastVerifiedAt");
+      }
 
-    return updated;
-  });
+      const otherPeriods = await tx
+        .select({
+          effectiveFrom: variantPrices.effectiveFrom,
+          effectiveTo: variantPrices.effectiveTo,
+        })
+        .from(variantPrices)
+        .where(
+          and(
+            eq(variantPrices.variantId, current.variantId),
+            eq(variantPrices.cityId, current.cityId),
+            ne(variantPrices.id, id)
+          )
+        );
+
+      assertNoOverlappingPricePeriod(
+        {
+          effectiveFrom: nextValues.effectiveFrom,
+          effectiveTo: nextValues.effectiveTo,
+        },
+        otherPeriods
+      );
+
+      const [updated] = await tx
+        .update(variantPrices)
+        .set({
+          ...nextValues,
+          updatedAt: nowUtcIso(),
+        })
+        .where(eq(variantPrices.id, id))
+        .returning();
+
+      return updated;
+    },
+    { behavior: "immediate" }
+  );
 }

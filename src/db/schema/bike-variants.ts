@@ -25,13 +25,15 @@ export const bikeVariants = sqliteTable(
       .default(true),
     createdAt: text("created_at")
       .notNull()
-      .default(sql`(current_timestamp)`),
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
     updatedAt: text("updated_at")
       .notNull()
-      .default(sql`(current_timestamp)`)
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`)
       .$onUpdate(() => new Date().toISOString()),
   },
   (table) => [
+    // Parent key required for bike_images composite FK (variant_id, bike_model_id).
+    uniqueIndex("bike_variants_id_model_idx").on(table.id, table.bikeModelId),
     uniqueIndex("bike_variants_model_slug_idx").on(
       table.bikeModelId,
       table.slug

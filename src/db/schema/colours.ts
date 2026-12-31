@@ -20,7 +20,7 @@ export const colours = sqliteTable(
     finishType: text("finish_type"),
     createdAt: text("created_at")
       .notNull()
-      .default(sql`(current_timestamp)`),
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   },
   (table) => [uniqueIndex("colours_slug_idx").on(table.slug)]
 );

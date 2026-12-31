@@ -51,10 +51,10 @@ export const bikeModels = sqliteTable(
       .default(false),
     createdAt: text("created_at")
       .notNull()
-      .default(sql`(current_timestamp)`),
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
     updatedAt: text("updated_at")
       .notNull()
-      .default(sql`(current_timestamp)`)
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`)
       .$onUpdate(() => new Date().toISOString()),
   },
   (table) => [

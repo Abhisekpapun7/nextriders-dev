@@ -20,7 +20,7 @@ export const cities = sqliteTable(
     isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
     createdAt: text("created_at")
       .notNull()
-      .default(sql`(current_timestamp)`),
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   },
   (table) => [
     uniqueIndex("cities_slug_idx").on(table.slug),

@@ -20,9 +20,9 @@ export const bikeImages = sqliteTable(
     bikeModelId: text("bike_model_id")
       .notNull()
       .references(() => bikeModels.id, { onDelete: "cascade" }),
-    variantId: text("variant_id").references(() => bikeVariants.id, {
-      onDelete: "set null",
-    }),
+    /** Nullable for model-level images. Integrity enforced by composite FKs below. */
+    variantId: text("variant_id"),
+    /** Nullable for model-level and variant-level images. */
     colourId: text("colour_id").references(() => colours.id, {
       onDelete: "set null",
     }),
@@ -33,17 +33,24 @@ export const bikeImages = sqliteTable(
     displayOrder: integer("display_order").notNull().default(0),
     createdAt: text("created_at")
       .notNull()
-      .default(sql`(current_timestamp)`),
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))`),
   },
   (table) => [
-    index("bike_images_model_id_idx").on(table.bikeModelId),
-    index("bike_images_variant_id_idx").on(table.variantId),
     index("bike_images_colour_id_idx").on(table.colourId),
     index("bike_images_model_order_idx").on(
       table.bikeModelId,
       table.displayOrder
     ),
     index("bike_images_variant_colour_idx").on(table.variantId, table.colourId),
+    // Enforces that bike_images.variant_id belongs to bike_images.bike_model_id.
+    // SQLite MATCH SIMPLE allows (NULL, bike_model_id) for model-level images.
+    // ON DELETE RESTRICT prevents accidentally cascading away curated gallery images
+    // or attempting to null the NOT NULL bike_model_id column.
+    foreignKey({
+      name: "bike_images_variant_model_fk",
+      columns: [table.variantId, table.bikeModelId],
+      foreignColumns: [bikeVariants.id, bikeVariants.bikeModelId],
+    }).onDelete("restrict"),
     // Enforces that any (variant_id, colour_id) pair actually exists in variant_colours.
     // SQLite MATCH SIMPLE permits (NULL, NULL) for model-level and (variant_id, NULL) for variant-level images.
     foreignKey({

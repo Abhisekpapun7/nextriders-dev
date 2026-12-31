@@ -1,4 +1,6 @@
+import { sql } from "drizzle-orm";
 import {
+  check,
   index,
   integer,
   real,
@@ -55,7 +57,7 @@ export const specValues = sqliteTable(
     specDefinitionId: text("spec_definition_id")
       .notNull()
       .references(() => specDefinitions.id, { onDelete: "cascade" }),
-    /** Formatted display value (e.g. "349", "Dual Channel ABS", "30-35"). */
+    /** Formatted display value (e.g. "349", "Dual Channel ABS", "30-35", "true"). */
     value: text("value").notNull(),
     /** Parsed numeric value for reliable SQL range filtering and sorting. */
     numericValue: real("numeric_value"),
@@ -65,11 +67,14 @@ export const specValues = sqliteTable(
       table.bikeModelId,
       table.specDefinitionId
     ),
-    index("spec_values_model_id_idx").on(table.bikeModelId),
-    index("spec_values_def_id_idx").on(table.specDefinitionId),
     index("spec_values_def_numeric_idx").on(
       table.specDefinitionId,
       table.numericValue
+    ),
+    check("spec_values_non_empty", sql`length(trim(${table.value})) > 0`),
+    check(
+      "spec_values_numeric_finite",
+      sql`${table.numericValue} IS NULL OR typeof(${table.numericValue}) IN ('integer', 'real')`
     ),
   ]
 );
@@ -86,7 +91,7 @@ export const variantSpecValues = sqliteTable(
     specDefinitionId: text("spec_definition_id")
       .notNull()
       .references(() => specDefinitions.id, { onDelete: "cascade" }),
-    /** Formatted display value (e.g. "349", "Dual Channel ABS", "30-35"). */
+    /** Formatted display value (e.g. "349", "Dual Channel ABS", "30-35", "true"). */
     value: text("value").notNull(),
     /** Parsed numeric value for reliable SQL range filtering and sorting. */
     numericValue: real("numeric_value"),
@@ -96,11 +101,17 @@ export const variantSpecValues = sqliteTable(
       table.variantId,
       table.specDefinitionId
     ),
-    index("variant_spec_values_variant_id_idx").on(table.variantId),
-    index("variant_spec_values_def_id_idx").on(table.specDefinitionId),
     index("variant_spec_values_def_numeric_idx").on(
       table.specDefinitionId,
       table.numericValue
+    ),
+    check(
+      "variant_spec_values_non_empty",
+      sql`length(trim(${table.value})) > 0`
+    ),
+    check(
+      "variant_spec_values_numeric_finite",
+      sql`${table.numericValue} IS NULL OR typeof(${table.numericValue}) IN ('integer', 'real')`
     ),
   ]
 );

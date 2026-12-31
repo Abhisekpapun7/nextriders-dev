@@ -13,13 +13,12 @@ CREATE TABLE `__new_bike_images` (
 	FOREIGN KEY (`colour_id`) REFERENCES `colours`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`variant_id`,`bike_model_id`) REFERENCES `bike_variants`(`id`,`bike_model_id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`variant_id`,`colour_id`) REFERENCES `variant_colours`(`variant_id`,`colour_id`) ON UPDATE no action ON DELETE set null,
-	CONSTRAINT "bike_images_colour_requires_variant" CHECK("__new_bike_images"."colour_id" IS NULL OR "__new_bike_images"."variant_id" IS NOT NULL)
+	CONSTRAINT "bike_images_colour_requires_variant" CHECK("colour_id" IS NULL OR "variant_id" IS NOT NULL)
 );
 --> statement-breakpoint
 INSERT INTO `__new_bike_images`("id", "bike_model_id", "variant_id", "colour_id", "image_url", "alt_text", "image_type", "display_order", "created_at") SELECT "id", "bike_model_id", "variant_id", "colour_id", "image_url", "alt_text", "image_type", "display_order", "created_at" FROM `bike_images`;--> statement-breakpoint
 DROP TABLE `bike_images`;--> statement-breakpoint
 ALTER TABLE `__new_bike_images` RENAME TO `bike_images`;--> statement-breakpoint
-PRAGMA foreign_keys=ON;--> statement-breakpoint
 CREATE INDEX `bike_images_colour_id_idx` ON `bike_images` (`colour_id`);--> statement-breakpoint
 CREATE INDEX `bike_images_model_order_idx` ON `bike_images` (`bike_model_id`,`display_order`);--> statement-breakpoint
 CREATE INDEX `bike_images_variant_colour_idx` ON `bike_images` (`variant_id`,`colour_id`);--> statement-breakpoint
@@ -31,8 +30,8 @@ CREATE TABLE `__new_spec_values` (
 	`numeric_value` real,
 	FOREIGN KEY (`bike_model_id`) REFERENCES `bike_models`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`spec_definition_id`) REFERENCES `spec_definitions`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "spec_values_non_empty" CHECK(length(trim("__new_spec_values"."value")) > 0),
-	CONSTRAINT "spec_values_numeric_finite" CHECK("__new_spec_values"."numeric_value" IS NULL OR typeof("__new_spec_values"."numeric_value") IN ('integer', 'real'))
+	CONSTRAINT "spec_values_non_empty" CHECK(length(trim("value")) > 0),
+	CONSTRAINT "spec_values_numeric_finite" CHECK("numeric_value" IS NULL OR typeof("numeric_value") IN ('integer', 'real'))
 );
 --> statement-breakpoint
 INSERT INTO `__new_spec_values`("id", "bike_model_id", "spec_definition_id", "value", "numeric_value") SELECT "id", "bike_model_id", "spec_definition_id", "value", "numeric_value" FROM `spec_values`;--> statement-breakpoint
@@ -48,8 +47,8 @@ CREATE TABLE `__new_variant_spec_values` (
 	`numeric_value` real,
 	FOREIGN KEY (`variant_id`) REFERENCES `bike_variants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`spec_definition_id`) REFERENCES `spec_definitions`(`id`) ON UPDATE no action ON DELETE cascade,
-	CONSTRAINT "variant_spec_values_non_empty" CHECK(length(trim("__new_variant_spec_values"."value")) > 0),
-	CONSTRAINT "variant_spec_values_numeric_finite" CHECK("__new_variant_spec_values"."numeric_value" IS NULL OR typeof("__new_variant_spec_values"."numeric_value") IN ('integer', 'real'))
+	CONSTRAINT "variant_spec_values_non_empty" CHECK(length(trim("value")) > 0),
+	CONSTRAINT "variant_spec_values_numeric_finite" CHECK("numeric_value" IS NULL OR typeof("numeric_value") IN ('integer', 'real'))
 );
 --> statement-breakpoint
 INSERT INTO `__new_variant_spec_values`("id", "variant_id", "spec_definition_id", "value", "numeric_value") SELECT "id", "variant_id", "spec_definition_id", "value", "numeric_value" FROM `variant_spec_values`;--> statement-breakpoint
@@ -76,14 +75,14 @@ CREATE TABLE `__new_variant_prices` (
 	FOREIGN KEY (`variant_id`) REFERENCES `bike_variants`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`city_id`) REFERENCES `cities`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`data_source_id`) REFERENCES `data_sources`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "variant_prices_ex_showroom_non_negative" CHECK("__new_variant_prices"."ex_showroom_price" >= 0),
-	CONSTRAINT "variant_prices_rto_non_negative" CHECK("__new_variant_prices"."rto_price" >= 0),
-	CONSTRAINT "variant_prices_insurance_non_negative" CHECK("__new_variant_prices"."insurance_price" >= 0),
-	CONSTRAINT "variant_prices_other_charges_non_negative" CHECK("__new_variant_prices"."other_charges" >= 0),
-	CONSTRAINT "variant_prices_on_road_valid" CHECK("__new_variant_prices"."on_road_price" >= "__new_variant_prices"."ex_showroom_price"),
-	CONSTRAINT "variant_prices_effective_from_format" CHECK("__new_variant_prices"."effective_from" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
-	CONSTRAINT "variant_prices_effective_to_format" CHECK("__new_variant_prices"."effective_to" IS NULL OR "__new_variant_prices"."effective_to" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
-	CONSTRAINT "variant_prices_effective_range_valid" CHECK("__new_variant_prices"."effective_to" IS NULL OR "__new_variant_prices"."effective_to" >= "__new_variant_prices"."effective_from")
+	CONSTRAINT "variant_prices_ex_showroom_non_negative" CHECK("ex_showroom_price" >= 0),
+	CONSTRAINT "variant_prices_rto_non_negative" CHECK("rto_price" >= 0),
+	CONSTRAINT "variant_prices_insurance_non_negative" CHECK("insurance_price" >= 0),
+	CONSTRAINT "variant_prices_other_charges_non_negative" CHECK("other_charges" >= 0),
+	CONSTRAINT "variant_prices_on_road_valid" CHECK("on_road_price" >= "ex_showroom_price"),
+	CONSTRAINT "variant_prices_effective_from_format" CHECK("effective_from" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+	CONSTRAINT "variant_prices_effective_to_format" CHECK("effective_to" IS NULL OR "effective_to" GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+	CONSTRAINT "variant_prices_effective_range_valid" CHECK("effective_to" IS NULL OR "effective_to" >= "effective_from")
 );
 --> statement-breakpoint
 INSERT INTO `__new_variant_prices`("id", "variant_id", "city_id", "ex_showroom_price", "rto_price", "insurance_price", "other_charges", "on_road_price", "effective_from", "effective_to", "data_source_id", "source_url", "last_verified_at", "created_at", "updated_at") SELECT "id", "variant_id", "city_id", "ex_showroom_price", "rto_price", "insurance_price", "other_charges", "on_road_price", "effective_from", "effective_to", "data_source_id", "source_url", "last_verified_at", "created_at", "updated_at" FROM `variant_prices`;--> statement-breakpoint
@@ -210,4 +209,5 @@ INSERT INTO `__new_data_sources`("id", "name", "source_url", "source_type", "rel
 DROP TABLE `data_sources`;--> statement-breakpoint
 ALTER TABLE `__new_data_sources` RENAME TO `data_sources`;--> statement-breakpoint
 CREATE UNIQUE INDEX `data_sources_name_idx` ON `data_sources` (`name`);--> statement-breakpoint
-CREATE INDEX `data_sources_type_idx` ON `data_sources` (`source_type`);
+CREATE INDEX `data_sources_type_idx` ON `data_sources` (`source_type`);--> statement-breakpoint
+PRAGMA foreign_keys=ON;

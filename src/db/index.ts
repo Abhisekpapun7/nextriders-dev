@@ -17,11 +17,21 @@ function createLibsqlClient(): Client {
     );
   }
 
-  return createClient({
+  const client = createClient({
     url,
     // Optional for local SQLite file URLs; required for Turso cloud databases.
     authToken: process.env.DATABASE_AUTH_TOKEN || undefined,
   });
+
+  // SQLite defaults to foreign_keys=OFF per connection; enable it for local files
+  // so composite FKs and ON DELETE constraints match Turso Cloud behaviour.
+  if (url.startsWith("file:")) {
+    void client.execute("PRAGMA foreign_keys = ON;").catch((err) => {
+      console.error("Failed to enable SQLite foreign_keys PRAGMA:", err);
+    });
+  }
+
+  return client;
 }
 
 const globalForDb = globalThis as unknown as {

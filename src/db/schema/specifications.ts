@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  real,
   sqliteTable,
   text,
   uniqueIndex,
@@ -54,7 +55,10 @@ export const specValues = sqliteTable(
     specDefinitionId: text("spec_definition_id")
       .notNull()
       .references(() => specDefinitions.id, { onDelete: "cascade" }),
+    /** Formatted display value (e.g. "349", "Dual Channel ABS", "30-35"). */
     value: text("value").notNull(),
+    /** Parsed numeric value for reliable SQL range filtering and sorting. */
+    numericValue: real("numeric_value"),
   },
   (table) => [
     uniqueIndex("spec_values_model_def_idx").on(
@@ -63,6 +67,10 @@ export const specValues = sqliteTable(
     ),
     index("spec_values_model_id_idx").on(table.bikeModelId),
     index("spec_values_def_id_idx").on(table.specDefinitionId),
+    index("spec_values_def_numeric_idx").on(
+      table.specDefinitionId,
+      table.numericValue
+    ),
   ]
 );
 
@@ -78,7 +86,10 @@ export const variantSpecValues = sqliteTable(
     specDefinitionId: text("spec_definition_id")
       .notNull()
       .references(() => specDefinitions.id, { onDelete: "cascade" }),
+    /** Formatted display value (e.g. "349", "Dual Channel ABS", "30-35"). */
     value: text("value").notNull(),
+    /** Parsed numeric value for reliable SQL range filtering and sorting. */
+    numericValue: real("numeric_value"),
   },
   (table) => [
     uniqueIndex("variant_spec_values_variant_def_idx").on(
@@ -87,6 +98,10 @@ export const variantSpecValues = sqliteTable(
     ),
     index("variant_spec_values_variant_id_idx").on(table.variantId),
     index("variant_spec_values_def_id_idx").on(table.specDefinitionId),
+    index("variant_spec_values_def_numeric_idx").on(
+      table.specDefinitionId,
+      table.numericValue
+    ),
   ]
 );
 

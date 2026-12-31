@@ -78,6 +78,10 @@ export const bikeImagesRelations = relations(bikeImages, ({ one }) => ({
     fields: [bikeImages.colourId],
     references: [colours.id],
   }),
+  variantColour: one(variantColours, {
+    fields: [bikeImages.variantId, bikeImages.colourId],
+    references: [variantColours.variantId, variantColours.colourId],
+  }),
 }));
 
 export const specDefinitionsRelations = relations(
@@ -126,6 +130,10 @@ export const variantPricesRelations = relations(variantPrices, ({ one }) => ({
     fields: [variantPrices.cityId],
     references: [cities.id],
   }),
+  dataSource: one(dataSources, {
+    fields: [variantPrices.dataSourceId],
+    references: [dataSources.id],
+  }),
 }));
 
 export const featuresRelations = relations(features, ({ many }) => ({
@@ -146,6 +154,7 @@ export const modelFeaturesRelations = relations(modelFeatures, ({ one }) => ({
 export const dataSourcesRelations = relations(dataSources, ({ many }) => ({
   bikeModelSources: many(bikeModelSources),
   variantSources: many(variantSources),
+  variantPrices: many(variantPrices),
 }));
 
 export const bikeModelSourcesRelations = relations(
